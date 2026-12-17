@@ -54,9 +54,9 @@ header.top .who{font-weight:700;font-size:15px;opacity:.95}
 .gps b{color:var(--ink);font-size:18px}
 .map{height:240px;border-radius:18px;border:2px solid var(--line);overflow:hidden;z-index:0}
 .entry .map{height:200px;margin-top:12px}
-#login{position:fixed;inset:0;z-index:40;background:var(--band);display:grid;place-items:center;padding:24px;text-align:center}
+#login{position:fixed;inset:0;z-index:40;background:var(--band);display:grid;place-items:center;padding:24px;text-align:center;overflow-y:auto}
 #login .in{max-width:420px;display:grid;gap:14px;justify-items:center}
-#login img{width:min(70%,260px)}
+#login img{width:min(70%,260px);height:auto;max-height:38vh;object-fit:contain}
 #login h1{font-size:30px}
 .gbtn{display:flex;align-items:center;gap:10px;background:#fff;color:#1f1f1f;border:2px solid #dadce0;border-radius:999px;padding:12px 24px;font-weight:700;min-height:52px}
 .gbtn svg{width:22px;height:22px}
