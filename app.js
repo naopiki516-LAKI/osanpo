@@ -23,7 +23,8 @@ const CHAR = ["あまえんぼう", "くいしんぼう", "こわがり", "や�
 const MODE_TAG = { daily: ["いつもの", ""], out: ["おでかけ", "out"], job: ["おしごと", "job"], rest: ["おやすみ", "rest"] };
 
 const CFG = window.OSANPO_CONFIG || {};
-const sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY);
+try { CFG.SUPABASE_URL = new URL(String(CFG.SUPABASE_URL).trim()).origin; } catch { /* checked in boot */ }
+const sb = createClient(CFG.SUPABASE_URL, String(CFG.SUPABASE_KEY || "").trim());
 
 const S = { user: null, profile: null, walks: [], shared: [], run: null, draft: null, mode: "daily", cal: null, gen: false, loaded: false };
 
@@ -206,33 +207,43 @@ function prompt(d) {
   const p = S.profile || {}, name = p.name || "うちの子";
   const fp = p.fp === "自分の名前" ? name : p.fp || "ぼく", owner = p.owner || "飼い主さん";
   const weird = Math.random() < 0.12;
-  const prof = [`名前：${name}`, p.breed && `犬種：${p.breed}`, `一人称：${fp}`, `飼い主の呼び方：${owner}`, p.chars?.length && `性格：${p.chars.join("、")}`, p.like && `好きなもの：${p.like}`, p.hate && `苦手なもの：${p.hate}`, p.extra && `そのほか：${p.extra}`].filter(Boolean).map((x) => "- " + x).join("\n");
+  const L = (arr) => arr.filter(Boolean).map((x) => "- " + x).join("\n");
+  const prof = L([`名前：${name}`, p.breed && `犬種：${p.breed}`, `一人称：${fp}`, `飼い主の呼び方：${owner}`, p.chars?.length && `性格：${p.chars.join("、")}`, p.like && `好きなもの：${p.like}`, p.hate && `苦手なもの：${p.hate}`, p.extra && `ふだんのこと（参考。きょう起きたことではない）：${p.extra}`]);
   let today, style, len;
   if (d.kind === "rest") {
-    today = [`日付：${jpDate(d.date)}`, `理由：${d.reason || "とくに書いてない"}`, d.note && `飼い主のメモ：${d.note}`].filter(Boolean).map((x) => "- " + x).join("\n");
+    today = L([`日付：${jpDate(d.date)}`, `おやすみの理由：${d.reason || "とくに書いてない"}`, d.note && `${owner}のメモ：${d.note}`]);
     style = "近所の犬たちの「わんわん町内会」に回す、おさんぽの欠席届を書きます。宛名は「わんわん町内会 回覧板係さま」。理由を犬なりに解釈して（少し勘違いしてもよい）、明日への意気ごみで締める。かしこまった届け出の形式と、犬らしいゆるさのギャップでくすっと笑えるように。";
     len = "120〜180字";
   } else {
     const others = S.walks.filter((w) => w.kind === "walk" && w.date === d.date).map((w) => w.slot).filter(Boolean).map(SL);
-    today = [`日付：${jpDate(d.date)}`, `時間帯：${SL(d.slot)}のおさんぽ`, others.length && `この日は${[...new Set(others)].join("・")}にもおさんぽ済み（何回目かを意識してよい）`, `おさんぽ時間：約${d.minutes}分`, `距離：約${d.km}km`, d.weather && `天気：${d.weather}`, d.temp && `体感：${d.temp}`, d.place && `行き先：${d.place}`, d.events.length && `できごと：${d.events.join("、")}`, d.note && `飼い主のメモ：${d.note}`].filter(Boolean).map((x) => "- " + x).join("\n");
-    if (d.mode === "job") { style = `今月のおしごと「${d.job}」として、今日のおさんぽを業務日報にまとめます。本文は【本日の業務】【成果】【反省点】【明日の目標】の見出しで。まじめな日報の形式で、中身は犬の目線のズレた成果報告にする。`; len = "250〜350字"; }
-    else if (d.mode === "out") { style = `いつもと違う特別なおでかけの日記です。見たもの、におい、音、地面の感触、${owner}の様子を、いつもの散歩と比べながら鮮やかに書く。`; len = "250〜350字"; }
-    else { style = `今日の${SL(d.slot)}のおさんぽの日記です。${SL(d.slot)}らしい空気（明るさ、においや音、人や車の多さ）も感じて書く。においや音、地面の感触、すれちがった相手、${owner}の様子を、犬ならではの解釈で書く。人間の事情は少し勘違いしていてもよい。`; len = "200〜300字"; }
+    const ev = d.events.length ? d.events.map((e) => `${name}が${e}`).join("、") : "とくになし（だれにも会っていない、ふつうのおさんぽ）";
+    today = L([`日付：${jpDate(d.date)}`, `時間帯：${SL(d.slot)}のおさんぽ`, others.length && `この日は${[...new Set(others)].join("・")}にもおさんぽ済み`, `おさんぽ時間：約${d.minutes}分`, `距離：約${d.km}km`, d.weather && `天気：${d.weather}`, d.temp && `体感：${d.temp}`, d.place && `行き先：${d.place}`, `きょうのできごと：${ev}`, d.note && `${owner}のメモ（いちばん大事な事実）：${d.note}`]);
+    if (d.mode === "job") { style = `今月のおしごと「${d.job}」として、きょうのおさんぽを業務日報にまとめます。本文は【本日の業務】【成果】【反省点】【明日の目標】の見出しで。まじめな日報の形式で、中身は犬の目線のズレた成果報告にする。`; len = "250〜350字"; }
+    else if (d.mode === "out") { style = `いつもと違う特別なおでかけの日記です。いつもの散歩と比べながら、行き先での気持ちを鮮やかに書く。`; len = "250〜350字"; }
+    else { style = `きょうの${SL(d.slot)}のおさんぽの日記です。`; len = "180〜260字"; }
   }
-  return `あなたは犬の「${name}」です。飼い主には内緒で、こっそり日記を書いています。
+  return `あなたは犬の「${name}」です。${owner}には内緒で、こっそり日記を書いています。
 
-# ${name}のこと
+# ${name}のプロフィール（性格や口ぐせのもと。ここに書いてあることは、きょう起きたことではありません）
 ${prof}
 
-# きょうのデータ
+# きょうの事実（日記に書いてよいできごとは、ここにあるものだけです）
 ${today}
+
+# いちばん大事なルール
+- 「きょうの事実」にない人・犬・猫・車・場所・できごとを登場させない。プロフィールの「ふだんのこと」も、きょうの事実に書いていなければ起きていない。
+- できごとの主語は${name}。たとえば「${name}がほえた」は${name}がほえたのであって、ほえられたのではない。何にほえたかがわからないときは、相手を作らずに「なんだか気になって」くらいにする。
+- だれにも会っていないなら、だれにも会っていない日として書く。
+- 想像してよいのは、${name}が感じたこと（におい、風、地面の感じ、${owner}の様子、気持ち）だけ。
 
 # 書き方
 - ${style}
 - 一人称は「${fp}」、飼い主のことは「${owner}」と呼ぶ。
+- 性格（${p.chars?.length ? p.chars.join("、") : "プロフィール"}）が、できごとへの反応や考え方ににじむようにする。好きなもの・苦手なものは、事実に関係するときだけ使う。
 - 時間や距離の数字は、犬らしい感じ方で自然にまぜる（説明くさくしない）。
-- データにないできごとを大きく作らない。小さな想像や感想はOK。
-- やさしくてユーモラスに。絵文字や顔文字、マークダウン記号（#や*）は使わない。長さは${len}。${weird ? "\n- きょうは少しだけヘンテコな日記にする（夢と現実がまざる、謎の持論を語る など）。" : ""}
+- 犬が書いたように、ひらがな多めで短い文。人間の事情は少し勘違いしていてもよい。
+- 「またあしたも〜ますように」のような決まり文句で終わらない。${name}らしいひとことで締める。
+- 絵文字や顔文字、マークダウン記号（#や*）は使わない。長さは${len}。${weird ? "\n- きょうは少しだけヘンテコな日記にする（夢と現実がまざる、謎の持論を語る など）。ただし事実は変えない。" : ""}
 
 # 出力形式
 1行目に「タイトル：」に続けて15字以内のタイトル。2行目から本文。ほかには何も書かない。`;
@@ -257,7 +268,9 @@ async function generate() {
     const { data, error } = await sb.functions.invoke("diary", { body: { prompt: prompt(d) } });
     if (error) {
       let code = "";
-      try { code = (await error.context?.json())?.error || ""; } catch { /* */ }
+      let detail = "";
+      try { const j = await error.context?.json(); code = j?.error || ""; detail = j?.detail || ""; } catch { /* */ }
+      if (detail) console.error("diary:", detail);
       throw new Error(code || "x");
     }
     const p = parse(data?.text);
@@ -478,7 +491,7 @@ $("dSave").onclick = async () => {
   $("dSave").disabled = true;
   const { error } = await sb.from("profiles").upsert({ user_id: S.user.id, data: p, updated_at: new Date().toISOString() });
   $("dSave").disabled = false;
-  if (error) { toast("保存できませんでした"); return; }
+  if (error) { console.error(error); toast("保存できませんでした（" + (error.code || error.message || "") + "）"); return; }
   S.profile = p; updateWho(); toast("保存しました"); syncShared(); location.hash = "#walk"; renderWalk();
 };
 const updateWho = () => { $("who").textContent = S.profile?.name ? S.profile.name + "の日記" : ""; };
