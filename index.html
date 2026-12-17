@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f8eedb">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="おさんぽ日記">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<title>ひみつのおさんぽ日記</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fffdf8,#16110d);--ink:light-dark(#2b1d12,#f6ede4);--mut:light-dark(#7a6656,#b9a796);--line:light-dark(#efe3d6,#3a2c21);--or:light-dark(#b07a2c,#d9a04a);--band:light-dark(#f8eedb,#2a2117);--acc:light-dark(#9a5f14,#f3c277);--sky:light-dark(#567a52,#a3c69c);--pink:light-dark(#4f744d,#8fb889);--paper:light-dark(#fbf4e6,#2a2018);--card:light-dark(#fff,#211913);--soft:light-dark(#f3ead8,#2c2018)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Maru Gothic","Hiragino Maru Gothic ProN","Hiragino Sans",system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
+h1,h2,h3{line-height:1.15;margin:0;font-weight:900}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+.hide{display:none!important}
+.btn{border:0;border-radius:999px;padding:12px 22px;min-height:48px;font-weight:700;background:var(--ink);color:var(--bg)}
+.btn.or{background:var(--or);color:#fff}.btn.pk{background:var(--pink);color:#fff}.btn.ghost{background:transparent;color:inherit;border:2px solid currentColor}
+.btn:disabled{opacity:.5}
+.link{background:none;border:0;color:inherit;text-decoration:underline;text-underline-offset:3px;padding:10px 6px;min-height:44px;font-weight:700}
+.note{font-size:13px;color:var(--mut)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:2px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;min-height:44px;font-weight:700}
+.chip[aria-pressed=true]{background:var(--sky);border-color:var(--sky);color:#fff}
+label.f{display:block;font-weight:700;margin:18px 0 8px}
+input[type=text],input[type=number],input[type=date],textarea{width:100%;font-size:16px;border:2px solid var(--line);border-radius:14px;padding:11px 14px;background:var(--card)}
+textarea{min-height:84px;resize:vertical}
+.card{background:var(--card);border:2px solid var(--line);border-radius:22px;padding:18px}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:700;z-index:20;max-width:90vw;text-align:center}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header.top{background:var(--band);color:var(--ink)}
+header.top .wrap{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding-top:14px;padding-bottom:4px}
+header.top h1{font-size:clamp(22px,6vw,30px);letter-spacing:.02em}
+header.top .who{font-weight:700;font-size:15px;opacity:.95}
+</style>
+<style>
+.gps{font-size:14px;font-weight:700;color:var(--mut);min-height:20px}
+.gps b{color:var(--ink);font-size:18px}
+.map{height:240px;border-radius:18px;border:2px solid var(--line);overflow:hidden;z-index:0}
+.entry .map{height:200px;margin-top:12px}
+#login{position:fixed;inset:0;z-index:40;background:var(--band);display:grid;place-items:center;padding:24px;text-align:center}
+#login .in{max-width:420px;display:grid;gap:14px;justify-items:center}
+#login img{width:min(70%,260px)}
+#login h1{font-size:30px}
+.gbtn{display:flex;align-items:center;gap:10px;background:#fff;color:#1f1f1f;border:2px solid #dadce0;border-radius:999px;padding:12px 24px;font-weight:700;min-height:52px}
+.gbtn svg{width:22px;height:22px}
+</style>
+<header class="top"><div class="wrap"><h1>ひみつのおさんぽ日記</h1><span class="who" id="who"></span></div></header>
+
+<!-- さんぽ -->
+<style>
+.hero{background:var(--band);color:var(--ink);padding-bottom:28px}
+.hero .wrap{display:grid;gap:8px;justify-items:center;text-align:center}
+.dog{width:min(72%,300px);height:auto;display:block;margin-top:10px}
+.walking .dog{animation:breathe 1.6s ease-in-out infinite alternate}
+@keyframes breathe{from{transform:translateY(0)}to{transform:translateY(-4px)}}
+.timer{font-size:clamp(48px,14vw,76px);font-weight:900;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.sub{font-weight:700}
+.hero .btn.big{background:var(--ink);color:var(--bg);font-size:20px;padding:16px 40px;min-height:60px;box-shadow:0 5px 0 var(--or)}
+.hero .row{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.modes{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:4px}
+.modes .chip{background:transparent;border-color:light-dark(#dcc79f,#5a4630)}
+.modes .chip[aria-pressed=true]{background:var(--or);color:#fff;border-color:var(--or)}
+.job{background:light-dark(#efe2c4,#3a2b1a);border-radius:14px;padding:8px 14px;font-weight:700;font-size:15px}
+#rec{padding:22px 0 30px}
+#rec h2{font-size:26px;margin-bottom:4px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.thumbs img{width:84px;height:84px;object-fit:cover;border-radius:12px;border:2px solid var(--line)}
+.thumbs button{display:block;font-size:13px;margin:2px auto 0;background:none;border:0;color:var(--mut);text-decoration:underline;min-height:32px}
+.share{display:flex;align-items:center;gap:10px;margin-top:18px;font-weight:700}
+.share input{width:24px;height:24px;accent-color:var(--pink)}
+.paper{background:var(--paper);border-radius:22px;padding:22px 20px;margin-top:22px;border:2px dashed light-dark(#dcc79f,#5a4330);position:relative}
+.paper h3{font-size:22px;margin-bottom:10px;color:var(--acc)}
+.paper .body{white-space:pre-wrap;font-size:17px;line-height:1.9}
+.paper .sig{text-align:right;font-weight:700;margin-top:10px;color:var(--mut)}
+.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+</style>
+<main id="v-walk">
+<section class="hero" id="heroBand">
+<div class="wrap">
+<img class="dog" src="dog.webp" alt="ペンを持ってメモ帳に日記を書くゴールデンレトリバーの水彩イラスト" width="447" height="447">
+<div class="modes" id="modes" role="group" aria-label="モード"></div>
+<div class="job hide" id="jobLine"></div>
+<div class="timer" id="timer" aria-live="polite">00:00</div>
+<div class="gps" id="gpsLine"></div>
+<div class="sub" id="heroSub">準備ができたら出発しよう</div>
+<button class="btn big" id="mainBtn">さんぽスタート</button>
+<div class="row" id="heroLinks">
+<button class="link" id="lateBtn">あとから記録する</button>
+<button class="link" id="restBtn">きょうはおやすみ</button>
+<button class="link hide" id="cancelBtn">記録をやめる</button>
+</div>
+</div>
+</section>
+
+<section id="rec" class="hide"><div class="wrap">
+<h2 id="recTitle">きょうのおさんぽ</h2>
+<p class="note" id="recNote">わかる範囲で入れてね。できごとが多いほど、日記がにぎやかになります。</p>
+
+<div id="walkFields">
+<div class="two">
+<div><label class="f" for="fDate">日付</label><input type="date" id="fDate"></div>
+<div><label class="f" for="fMin">時間（分）</label><input type="number" id="fMin" min="0" step="1" inputmode="numeric"></div>
+</div>
+<label class="f">時間帯</label><div class="chips" id="cSlot"></div>
+<div id="recMapBox" class="hide"><label class="f">きょうのルート</label><div class="map" id="recMap"></div></div>
+<label class="f" for="fKm">距離（km）</label>
+<input type="number" id="fKm" min="0" step="0.1" inputmode="decimal">
+<p class="note" id="kmHint">時間から目安を入れています。歩数計アプリなどの数字があれば書きかえてね。</p>
+<div id="placeBox" class="hide"><label class="f" for="fPlace">どこへおでかけ？</label><input type="text" id="fPlace" placeholder="例：海ぞいの公園"></div>
+<label class="f">天気</label><div class="chips" id="cWeather"></div>
+<label class="f">きょうの体感</label><div class="chips" id="cTemp"></div>
+<label class="f">できごと（いくつでも）</label><div class="chips" id="cEvents"></div>
+</div>
+
+<div id="restFields" class="hide">
+<label class="f" for="fDateR">日付</label><input type="date" id="fDateR">
+<label class="f">おやすみの理由</label><div class="chips" id="cReason"></div>
+</div>
+
+<label class="f" for="fNote">ひとことメモ</label>
+<textarea id="fNote" placeholder="例：帰り道で急に走り出した。いつもの角の家の猫がいた"></textarea>
+
+<div id="photoBox">
+<label class="f" for="fPhoto">写真（3枚まで）</label>
+<input type="file" id="fPhoto" accept="image/*" multiple>
+<div class="thumbs" id="thumbs"></div>
+</div>
+
+<label class="share"><input type="checkbox" id="fShare" checked> みんなの日記にも見せる</label>
+
+<div class="acts">
+<button class="btn pk" id="genBtn">日記を書いてもらう</button>
+<button class="btn ghost" id="saveNoAi">日記なしで保存</button>
+</div>
+
+<div class="paper hide" id="paper">
+<h3 id="pTitle"></h3>
+<div class="body" id="pBody"></div>
+<div class="sig" id="pSig"></div>
+<div class="acts" id="pActs">
+<button class="btn or" id="saveBtn">この日記で保存</button>
+<button class="btn ghost" id="regenBtn">書き直してもらう</button>
+</div>
+</div>
+</div></section>
+</main>
+
+<!-- 日記帳 -->
+<style>
+#v-diary{padding:22px 0 30px}
+.pagehead{font-size:30px;margin:0 0 14px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:22px}
+.stat{background:var(--soft);border-radius:18px;padding:12px 10px;text-align:center}
+.stat b{display:block;font-size:clamp(22px,6vw,32px);line-height:1.1;color:var(--acc);font-variant-numeric:tabular-nums}
+.stat span{font-size:13px;color:var(--mut);font-weight:700}
+@media(max-width:420px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.calhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.calhead h2{font-size:20px}
+.calhead button{background:var(--soft);border:0;border-radius:999px;width:44px;height:44px;font-weight:900;font-size:18px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;margin-bottom:26px}
+.cal .dw{font-size:13px;color:var(--mut);font-weight:700}
+.cal .d{aspect-ratio:1;border-radius:12px;display:grid;place-items:center;font-weight:700;font-size:14px;position:relative;background:transparent;border:0;padding:0}
+.cal .d.w{background:var(--or);color:#fff}
+.cal .d.r{background:var(--soft);color:var(--mut)}
+.cal .d.t{outline:2px solid var(--sky)}
+.cal .d small{position:absolute;bottom:2px;font-size:10px;line-height:1}
+.entry{background:var(--paper);border-radius:22px;padding:18px;margin-bottom:14px}
+.entry .meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--mut);font-weight:700}
+.tag{background:var(--sky);color:#fff;border-radius:999px;padding:2px 10px;font-size:12px}
+.tag.out{background:var(--pink)}.tag.job{background:#7b5cc4}.tag.rest{background:var(--mut)}
+.entry h3{font-size:20px;margin:8px 0 6px}
+.entry .tx{white-space:pre-wrap;line-height:1.85}
+.entry.clamp .tx{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.entry .ph{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.entry .ph img{width:min(46%,220px);border-radius:14px;aspect-ratio:1;object-fit:cover}
+.entry .foot{display:flex;gap:4px;justify-content:space-between;flex-wrap:wrap;margin-top:6px}
+.empty{text-align:center;color:var(--mut);padding:30px 10px}
+</style>
+<main id="v-diary" class="hide"><div class="wrap">
+<h1 class="pagehead">日記帳</h1>
+<div class="stats" id="stats"></div>
+<div class="calhead"><button id="calPrev" aria-label="前の月">‹</button><h2 id="calTitle"></h2><button id="calNext" aria-label="次の月">›</button></div>
+<div class="cal" id="cal"></div>
+<div id="entries"></div>
+</div></main>
+
+<!-- みんな -->
+<style>
+#v-friends{padding:22px 0 30px}
+.fe{border-bottom:2px solid var(--line);padding:16px 0}
+.fe .dn{font-weight:900;color:var(--acc)}
+.fe h3{font-size:19px;margin:6px 0}
+.fe .tx{white-space:pre-wrap;line-height:1.85}
+</style>
+<main id="v-friends" class="hide"><div class="wrap">
+<h1 class="pagehead">みんなの日記</h1>
+<p class="note">メンバーの友達が「みんなに見せる」にした日記が新しい順に並びます。写真・ルート・メモは本人にしか見えません。</p>
+<div id="feed"></div>
+</div></main>
+
+<!-- うちの子 -->
+<style>
+#v-dog{padding:22px 0 30px}
+</style>
+<main id="v-dog" class="hide"><div class="wrap">
+<h1 class="pagehead">うちの子</h1>
+<p class="note">ここに書いたことをもとに、日記の口調や性格が決まります。</p>
+<div class="two">
+<div><label class="f" for="dName">名前</label><input type="text" id="dName" placeholder="例：こむぎ"></div>
+<div><label class="f" for="dBreed">犬種</label><input type="text" id="dBreed" placeholder="例：柴犬"></div>
+</div>
+<label class="f">一人称</label><div class="chips" id="cFp"></div>
+<label class="f" for="dOwner">飼い主の呼び方</label><input type="text" id="dOwner" placeholder="例：ママ、おとうさん、ゆうくん">
+<label class="f">性格（いくつでも）</label><div class="chips" id="cChar"></div>
+<label class="f" for="dLike">好きなもの</label><input type="text" id="dLike" placeholder="例：ささみ、ボール、雨上がりのにおい">
+<label class="f" for="dHate">苦手なもの</label><input type="text" id="dHate" placeholder="例：掃除機、バイクの音">
+<label class="f" for="dExtra">ほかに知っておいてほしいこと</label><textarea id="dExtra" placeholder="例：散歩コースはいつも川沿い。近所に仲良しのトイプードルのモカちゃんがいる"></textarea>
+<div class="acts"><button class="btn or" id="dSave">保存する</button></div>
+<p class="note" id="dbNote" style="margin-top:22px">日記・写真・ルートはあなたのアカウントにだけ保存されます。</p>
+<p style="margin-top:18px"><span class="note" id="meMail"></span><br><button class="link" id="logoutBtn">ログアウト</button></p>
+</div></main>
+
+<style>
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:2px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom);z-index:10}
+nav.tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 10px;text-decoration:none;color:var(--mut);font-weight:700;font-size:13px;min-height:60px}
+nav.tabs a svg,nav.tabs .ico{width:26px;height:26px}
+nav.tabs .ico{display:block;background:currentColor;-webkit-mask:url(dogicon.png) center/contain no-repeat;mask:url(dogicon.png) center/contain no-repeat}
+nav.tabs a[aria-current=page]{color:var(--acc)}
+</style>
+<nav class="tabs" aria-label="メニュー">
+<a href="#walk" data-v="walk"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="6" cy="9" r="2.2"/><circle cx="10" cy="5.5" r="2.2"/><circle cx="14.5" cy="5.5" r="2.2"/><circle cx="18" cy="9" r="2.2"/><path d="M12 11c3 0 6 4.5 6 7 0 2-2 2.5-3.5 2-1-.3-1.7-.6-2.5-.6s-1.5.3-2.5.6C8 20.5 6 20 6 18c0-2.5 3-7 6-7z"/></svg>さんぽ</a>
+<a href="#diary" data-v="diary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M5 3h11l3 3v15H5z"/><path d="M9 9h6M9 13h6M9 17h3"/></svg>日記帳</a>
+<a href="#friends" data-v="friends"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="8" cy="9" r="3.2"/><circle cx="17" cy="10" r="2.6"/><path d="M2.5 20c.5-4 3-6 5.5-6s5 2 5.5 6M14 19.5c.4-3 2-4.5 3.5-4.5s3.3 1.5 3.8 4.5"/></svg>みんな</a>
+<a href="#dog" data-v="dog"><span class="ico" aria-hidden="true"></span>うちの子</a>
+</nav>
+
+<style>
+.modal{position:fixed;inset:0;background:rgba(30,20,10,.6);z-index:30;display:grid;place-items:center;padding:16px}
+.mbox{background:var(--bg);border-radius:22px;padding:16px;max-width:480px;width:100%;max-height:92vh;overflow:auto}
+#cardImg{width:100%;border-radius:12px;display:block;background:var(--soft);min-height:200px}
+</style>
+<div class="modal hide" id="cardModal" role="dialog" aria-modal="true" aria-label="日記カード"><div class="mbox">
+<img id="cardImg" alt="日記カードのプレビュー">
+<p class="note" id="cardNote" style="margin:10px 0 0"></p>
+<div class="acts" style="margin-top:12px"><button class="btn pk" id="cardSave">画像を保存</button><button class="btn ghost" id="cardClose">とじる</button></div>
+</div></div>
+<div id="login" class="hide"><div class="in">
+<img src="dog.webp" alt="日記を書くゴールデンレトリバーのイラスト" width="447" height="447">
+<h1>ひみつのおさんぽ日記</h1>
+<p id="loginMsg">おさんぽを記録すると、うちの子がこっそり日記を書いてくれます。</p>
+<button class="gbtn" id="googleBtn"><svg viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Googleでログイン</button>
+<button class="link hide" id="loginOut">別のアカウントでログインする</button>
+</div></div>
+<div class="toast hide" id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="config.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
